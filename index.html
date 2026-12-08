@@ -89,6 +89,7 @@ label.f input{font-weight:400;text-transform:none;letter-spacing:0;font-size:16p
 .chip.r[aria-pressed="true"]{background:var(--red);color:var(--fg-light);border-color:var(--line)}
 .chip.o[aria-pressed="true"]{background:var(--orange);color:var(--fg-dark)}
 .chip.y[aria-pressed="true"]{background:var(--yellow);color:var(--fg-dark)}
+.chip.l[aria-pressed="true"]{background:var(--mute);color:var(--paper)}
 
 /* check-in */
 .hero{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;background:var(--blue);color:var(--fg-light);border:2px solid var(--line);box-shadow:6px 6px 0 var(--line);padding:16px}
@@ -124,7 +125,7 @@ label.f input{font-weight:400;text-transform:none;letter-spacing:0;font-size:16p
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:16px}
 .card{background:var(--card);border:2px solid var(--line);box-shadow:5px 5px 0 var(--line);display:flex;flex-direction:column}
 .card .hd{padding:10px 14px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start;border-bottom:2px solid var(--line)}
-.card.r .hd{background:var(--red);color:var(--fg-light)} .card.o .hd{background:var(--orange);color:var(--fg-dark)} .card.y .hd{background:var(--yellow);color:var(--fg-dark)} .card.ok .hd{background:var(--mint);color:var(--fg-dark)}
+.card.r .hd{background:var(--red);color:var(--fg-light)} .card.o .hd{background:var(--orange);color:var(--fg-dark)} .card.y .hd{background:var(--yellow);color:var(--fg-dark)} .card.ok .hd{background:var(--mint);color:var(--fg-dark)} .card.l .hd{background:var(--mute);color:var(--paper)}
 .card h3{font-size:18px;overflow-wrap:anywhere}
 .card .hd small{display:block;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
 .card .bd{padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:14px;flex:1}
@@ -141,7 +142,7 @@ th{background:var(--ink);color:var(--paper);text-align:left;padding:10px 12px;fo
 td{padding:10px 12px;border-top:2px solid var(--line);vertical-align:middle}
 tr.arch td{opacity:.55}
 .pill{display:inline-block;padding:2px 8px;font-weight:800;font-size:12px;border:2px solid var(--line)}
-.pill.ok{background:var(--mint);color:var(--fg-dark)} .pill.y{background:var(--yellow);color:var(--fg-dark)} .pill.o{background:var(--orange);color:var(--fg-dark)} .pill.r{background:var(--red);color:var(--fg-light)}
+.pill.ok{background:var(--mint);color:var(--fg-dark)} .pill.y{background:var(--yellow);color:var(--fg-dark)} .pill.o{background:var(--orange);color:var(--fg-dark)} .pill.r{background:var(--red);color:var(--fg-light)} .pill.l{background:var(--mute);color:var(--paper)}
 
 /* dashboard */
 .panel{background:var(--card);border:2px solid var(--line);box-shadow:5px 5px 0 var(--line);padding:16px;margin-top:18px}
@@ -306,7 +307,7 @@ function compute(){
     for(var i=0;i<sundays.length;i++){if(a[sundays[i]]){last=sundays[i];break}}
     for(var j=0;j<sundays.length;j++){var d=sundays[j];if(d<joined)break;if(a[d])break;streak++}
     t._streak=streak;t._last=last;t._total=Object.keys(a).filter(function(k){return a[k]}).length;
-    t._level=streak===0?"ok":streak===1?"y":streak===2?"o":"r";
+    t._level=streak===0?"ok":streak===1?"y":streak===2?"o":streak<8?"r":"l";
   });
   lastByTeen={};
   follows.forEach(function(f){(lastByTeen[f.teenId]=lastByTeen[f.teenId]||[]).push(f)});
@@ -315,7 +316,7 @@ function compute(){
 function active(){return teens.filter(function(t){return t.active!==false})}
 function contactedRecently(t){var l=(lastByTeen[t.id]||[])[0];if(!l)return false;var since=sundays[0]||"";return String(l.at).slice(0,10)>since}
 function levelLabel(t){return t._level==="ok"?(t._last?"Attended":"New"):t._level==="y"?"Missed 1 Sunday":t._level==="o"?"Missed 2 Sundays":"Missed "+t._streak+" Sundays"}
-function levelAction(t){return t._level==="y"?"Check in":t._level==="o"?"Reach out":t._level==="r"?"Please reach out":""}
+function levelAction(t){return t._level==="y"?"Check in":t._level==="o"?"Reach out":t._level==="r"?"Please reach out":t._level==="l"?"Lapsed":""}
 function nameOf(id){return id?(id===myId?id+" (you)":id):"Unassigned"}
 function resolveNames(){}
 var queues={};
@@ -372,7 +373,7 @@ var shells={
 /* ---------- views ---------- */
 function rRemind(){
   var el=$("#remind");if(!sundays.length){el.innerHTML="";return}
-  var waiting=active().filter(function(t){return t._level!=="ok"&&!contactedRecently(t)}).sort(function(a,b){return b._streak-a._streak});
+  var waiting=active().filter(function(t){return t._level!=="ok"&&t._level!=="l"&&!contactedRecently(t)}).sort(function(a,b){return b._streak-a._streak});
   var mine=waiting.filter(function(t){return myId&&t.assignedTo===myId}).length;
   var unassigned=waiting.filter(function(t){return !t.assignedTo}).length;
   if(!waiting.length){el.className="remind clear";el.innerHTML='<div class="wrap"><div><b class="big">Everyone who missed church has been checked on.</b><span class="sub">Great work. Keep it up after next Sunday.</span></div></div>';return}
@@ -412,7 +413,8 @@ function filteredFollow(){
   var nq=norm(fu.q);
   return active().filter(function(t){
     if(nq&&norm(t.name).indexOf(nq)<0)return false;
-    if(fu.level==="need"&&t._level==="ok")return false;
+    if(fu.level==="need"&&(t._level==="ok"||t._level==="l"))return false;
+    if(fu.level==="lapsed"&&t._level!=="l")return false;
     if(fu.level==="r"&&t._level!=="r")return false;
     if(fu.level==="o"&&t._level!=="o")return false;
     if(fu.level==="y"&&t._level!=="y")return false;
@@ -422,11 +424,11 @@ function filteredFollow(){
   }).sort(function(a,b){return b._streak-a._streak||a.name.localeCompare(b.name)});
 }
 function rFollow(){
-  var all=active(),c={r:0,o:0,y:0,done:0};
-  all.forEach(function(t){if(t._level!=="ok"){c[t._level]++;if(contactedRecently(t))c.done++}});
+  var all=active(),c={r:0,o:0,y:0,l:0,done:0};
+  all.forEach(function(t){if(t._level!=="ok"){c[t._level]++;if(t._level!=="l"&&contactedRecently(t))c.done++}});
   var need=c.r+c.o+c.y;
-  $("#strip").innerHTML='<div class="tile t-r"><b>'+c.r+'</b><span>3+ missed</span></div><div class="tile t-o"><b>'+c.o+'</b><span>2 missed</span></div><div class="tile t-y"><b>'+c.y+'</b><span>1 missed</span></div><div class="tile t-m"><b>'+c.done+'/'+need+'</b><span>contacted since last Sunday</span></div>';
-  var chips=[["need","Needs follow-up",""],["r","3+ missed","r"],["o","2 missed","o"],["y","1 missed","y"],["all","Everyone",""]];
+  $("#strip").innerHTML='<div class="tile t-r"><b>'+c.r+'</b><span>3-7 missed</span></div><div class="tile t-o"><b>'+c.o+'</b><span>2 missed</span></div><div class="tile t-y"><b>'+c.y+'</b><span>1 missed</span></div><div class="tile t-m"><b>'+c.done+'/'+need+'</b><span>contacted since last Sunday</span></div>';
+  var chips=[["need","Needs follow-up",""],["r","3-7 missed","r"],["o","2 missed","o"],["y","1 missed","y"],["lapsed","Lapsed ("+c.l+")","l"],["all","Everyone",""]];
   $("#chips").innerHTML=chips.map(function(x){return '<button class="chip '+x[2]+'" data-k="'+x[0]+'" aria-pressed="'+(fu.level===x[0])+'">'+x[1]+'</button>'}).join("")+
     '<button class="chip" data-k="mine" aria-pressed="'+fu.mine+'">Assigned to me</button><button class="chip" data-k="fresh" aria-pressed="'+fu.fresh+'">Not contacted yet</button>';
   var list=filteredFollow();
@@ -466,17 +468,17 @@ function rDash(){
   var all=active(),last=sundays[0],prev=sundays[1];
   var cnt=compute.counts;
   var hereLast=last?all.filter(function(t){return t.att&&t.att[last]}).length:0;
-  var lvl={ok:0,y:0,o:0,r:0};all.forEach(function(t){lvl[t._level]++});
-  var need=lvl.y+lvl.o+lvl.r,done=all.filter(function(t){return t._level!=="ok"&&contactedRecently(t)}).length;
+  var lvl={ok:0,y:0,o:0,r:0,l:0};all.forEach(function(t){lvl[t._level]++});
+  var need=lvl.y+lvl.o+lvl.r,done=all.filter(function(t){return t._level!=="ok"&&t._level!=="l"&&contactedRecently(t)}).length;
   var series=sundays.slice(0,12).reverse();
   var max=Math.max.apply(null,series.map(function(d){return cnt[d]||0}).concat([1]));
   var delta=prev?hereLast-(cnt[prev]||0):0;
   var h='<div class="strip"><div class="tile t-b"><b>'+hereLast+'</b><span>here '+(last?esc(fmtShort(last)):'')+(prev?' ('+(delta>=0?"+":"")+delta+')':'')+'</span></div><div class="tile t-p"><b>'+all.length+'</b><span>teens on the roll</span></div><div class="tile t-o"><b>'+need+'</b><span>need follow-up</span></div><div class="tile t-m"><b>'+(need?Math.round(done/need*100):100)+'%</b><span>contacted since last Sunday</span></div></div>';
   h+='<section class="panel"><h3>Attendance by Sunday</h3>'+(series.length?'<div class="bars">'+series.map(function(d,i){var v=cnt[d]||0;return '<div class="b'+(i===series.length-1?" last":"")+'"><em>'+v+'</em><i style="height:'+Math.round(v/max*170)+'px"></i></div>'}).join("")+'</div><div class="xl">'+series.map(function(d){return '<span>'+esc(fmtShort(d))+'</span>'}).join("")+'</div>':'<p class="muted">Mark a Sunday to start the chart.</p>')+'</section>';
   var tot=all.length||1;
-  var segs=[["ok","Attending","var(--mint)","var(--fg-dark)"],["y","Missed 1","var(--yellow)","var(--fg-dark)"],["o","Missed 2","var(--orange)","var(--fg-dark)"],["r","Missed 3+","var(--red)","var(--fg-light)"]];
+  var segs=[["ok","Attending","var(--mint)","var(--fg-dark)"],["y","Missed 1","var(--yellow)","var(--fg-dark)"],["o","Missed 2","var(--orange)","var(--fg-dark)"],["r","Missed 3-7","var(--red)","var(--fg-light)"],["l","Lapsed (8+)","var(--mute)","var(--paper)"]];
   h+='<section class="panel"><h3>Where everyone stands</h3><div class="stack">'+segs.map(function(s){return lvl[s[0]]?'<div style="flex:'+lvl[s[0]]+';background:'+s[2]+';color:'+s[3]+'">'+lvl[s[0]]+'</div>':''}).join("")+'</div><div class="legend">'+segs.map(function(s){return '<span><i style="background:'+s[2]+'"></i>'+s[1]+' ('+Math.round(lvl[s[0]]/tot*100)+'%)</span>'}).join("")+'</div></section>';
-  var longest=all.filter(function(t){return t._streak>0}).sort(function(a,b){return b._streak-a._streak}).slice(0,6);
+  var longest=all.filter(function(t){return t._streak>0&&t._level!=="l"}).sort(function(a,b){return b._streak-a._streak}).slice(0,6);
   var since=iso(new Date(Date.now()-30*864e5)),by={};
   follows.forEach(function(f){if(String(f.at).slice(0,10)>=since)by[f.by]=(by[f.by]||0)+1});
   var leaders=Object.keys(by).sort(function(a,b){return by[b]-by[a]}).slice(0,6);
@@ -558,8 +560,9 @@ function planImport(text,year,merge){
   var rows=parseTSV(text).filter(function(r){return r.some(function(c){return String(c).trim()})});
   var hi=-1,best=0;
   rows.forEach(function(r,i){var n=r.slice(1).filter(function(c){return parseDate(c,year)}).length;if(n>best){best=n;hi=i}});
-  var dates=[],pc=-1,ppc=-1,body=rows;
+  var dates=[],pc=-1,ppc=-1,jc=-1,body=rows;
   if(hi>=0){rows[hi].forEach(function(c,j){if(j===0)return;var d=parseDate(c,year);if(d)dates.push([j,d]);var lc=String(c).toLowerCase();
+      if(/first sunday|joined/.test(lc))jc=j;
       if(/parent/.test(lc)&&/phone|number|contact/.test(lc))ppc=j;else if(/phone|number|contact/.test(lc))pc=j});body=rows.slice(hi+1)}
   var minDate=dates.length?dates.map(function(x){return x[1]}).sort()[0]:null;
   var pool=teens.map(function(t){return {key:norm(t.name),name:t.name,teen:t,entry:null}});
@@ -577,6 +580,7 @@ function planImport(text,year,merge){
     dates.forEach(function(x){if(/^true$/i.test(String(r[x[0]]||"").trim()))e.att[x[1]]=true});
     if(pc>-1&&r[pc]&&String(r[pc]).trim())e.phone=String(r[pc]).trim();
     if(ppc>-1&&r[ppc]&&String(r[ppc]).trim())e.parent=String(r[ppc]).trim();
+    if(jc>-1&&r[jc]){var jd=parseDate(r[jc],year);if(jd&&(!e.joined||jd<e.joined))e.joined=jd}
   });
   return {entries:entries,fuzzy:fuzzy,dates:dates.map(function(x){return x[1]}),minDate:minDate,
     isNew:entries.filter(function(e){return !e.teen}).length,existing:entries.filter(function(e){return e.teen}).length,
@@ -593,12 +597,12 @@ async function runImport(plan){
           if(Object.keys(e.att).length)patch.att=e.att;
           if(e.phone&&!t.phone)patch.phone=e.phone;
           if(e.parent&&!t.parentPhone)patch.parentPhone=e.parent;
-          var ft=Object.keys(e.att).sort()[0];
+          var ft=[Object.keys(e.att).sort()[0],e.joined].filter(Boolean).sort()[0];
           if(ft&&(!t.joined||ft<t.joined))patch.joined=ft;
           if(Object.keys(patch).length)await db.doc("teens/"+t.id).update(patch);
         } else {
           var doc={name:e.name,phone:e.phone||"",parentPhone:e.parent||"",assignedTo:null,active:true,att:e.att,createdAt:new Date().toISOString()};
-          var fj=Object.keys(e.att).sort()[0]||plan.minDate;
+          var fj=[Object.keys(e.att).sort()[0],e.joined].filter(Boolean).sort()[0]||plan.minDate;
           if(fj)doc.joined=fj;
           await db.collection("teens").doc().set(doc);
         }
