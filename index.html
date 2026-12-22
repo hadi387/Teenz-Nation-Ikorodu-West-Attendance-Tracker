@@ -75,10 +75,10 @@ main{padding:20px 0 64px}
 .btn.mint{background:var(--mint);color:var(--fg-dark)}
 .btn.sm{padding:5px 10px;font-size:14px;box-shadow:3px 3px 0 var(--line)}
 .btn[disabled]{opacity:.5;pointer-events:none}
-input[type=text],input[type=tel],input[type=date],input[type=search],select,textarea{border:2px solid var(--line);background:var(--card);padding:10px 12px;width:100%;min-width:0}
+input[type=text],input[type=email],input[type=tel],input[type=date],input[type=search],select,textarea{border:2px solid var(--line);background:var(--card);padding:10px 12px;width:100%;min-width:0}
 textarea{resize:vertical;min-height:90px}
 label.f{display:flex;flex-direction:column;gap:4px;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.05em}
-label.f input{font-weight:400;text-transform:none;letter-spacing:0;font-size:16px}
+label.f input,label.f select{font-weight:400;text-transform:none;letter-spacing:0;font-size:16px}
 .seg{display:flex;border:2px solid var(--line);background:var(--card)}
 .seg button{flex:1;border:0;border-right:2px solid var(--line);background:transparent;padding:9px 14px;font-weight:800}
 .seg button:last-child{border-right:0}
@@ -191,11 +191,12 @@ pre.prev{margin:0;border:2px solid var(--line);background:var(--card);padding:10
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><b>TEENZ NATION</b><span class="loc">IKORODU WEST</span></div>
-  <button class="me" id="me" data-act="logout" hidden title="Switch leader"></button>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="me" id="rem" data-act="reminders" hidden>Reminders</button><button class="me" id="me" data-act="logout" hidden title="Switch leader"></button></div>
 </div></header>
 <nav class="tabs" aria-label="Sections"><div class="wrap">
   <button class="tab" data-view="checkin" style="--c:var(--blue);--on:var(--fg-light)">Check-in</button>
@@ -244,7 +245,17 @@ var view=VIEWS.indexOf(location.hash.slice(1))>-1?location.hash.slice(1):"checki
 var date=lastSunday(),q="",mode="all";
 var fu={level:"need",mine:false,fresh:false,q:""};
 var tq="",showArch=false;
-var CONFIG={url:"https://thadpraogpzngulvajky.supabase.co",key:"sb_publishable_zesIFwvLUendx_RRHqoDlw_iHuEgOlB"};
+var CONFIG={url:"https://thadpraogpzngulvajky.supabase.co",key:"sb_publishable_zesIFwvLUendx_RRHqoDlw_iHuEgOlB",vapid:"BD45ta7G_YWsllRQGxdKsTAzbdrroSR1DFEhC88BqCyR44E7Uta5g7koMsSSiL66H_tlPdFNcwE92FVat6g3GcM"};
+var MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+function subId(){var s="";try{s=localStorage.getItem("tn_sub")||""}catch(e){}if(!s){s=uuid();try{localStorage.setItem("tn_sub",s)}catch(e){}}return s}
+function b64u(s){var p="=".repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,"+").replace(/_/g,"/")),o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o}
+function pushOK(){return "serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window}
+async function getPush(){
+  var reg=await navigator.serviceWorker.register("sw.js");await navigator.serviceWorker.ready;
+  var perm=await Notification.requestPermission();if(perm!=="granted")throw new Error("denied");
+  var s=(await reg.pushManager.getSubscription())||(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(CONFIG.vapid)}));
+  return s.toJSON();
+}
 var code="";
 try{code=localStorage.getItem("tn_code")||"";myId=localStorage.getItem("tn_name")||null}catch(e){}
 var inflight=0;
@@ -282,7 +293,7 @@ async function load(){
 }
 function logout(){try{localStorage.removeItem("tn_code");localStorage.removeItem("tn_name")}catch(e){}code="";myId=null;loaded=false;teens=[];follows=[];showLogin("")}
 function showLogin(msg){
-  closeModal();$("#remind").innerHTML="";$("#remind").className="";$("#me").hidden=true;
+  closeModal();$("#remind").innerHTML="";$("#remind").className="";$("#me").hidden=true;$("#rem").hidden=true;
   var configured=CONFIG.url.indexOf("PASTE_")!==0;
   $("#view").innerHTML='<div class="login"><div class="mh"><h2>Leaders only</h2></div><div class="mb">'+
     (configured?'<label class="f">Leaders passcode<input type="password" id="lc" autocomplete="current-password"></label><label class="f">Your name<input type="text" id="ln" placeholder="First name and surname" autocomplete="name"></label>'+(msg?'<div class="err">'+esc(msg)+'</div>':'')+'<button class="btn blue" data-act="login">Open tracker</button><p class="muted" style="margin:0;font-size:13px">Your phone remembers this, so you only enter it once.</p>':'<div class="err">This app is not connected to its database yet. Add the Supabase URL and key at the top of the script in index.html.</div>')+
@@ -344,7 +355,7 @@ function refresh(){
   compute();
   var need=active().filter(function(t){return t._level==="r"||t._level==="o"}).length;
   var n=$("#nFu");n.textContent=need;n.hidden=!need;
-  var me=$("#me");if(myId){me.textContent=myId+" \u00b7 switch";me.hidden=false}
+  var me=$("#me");if(myId){me.textContent=myId+" \u00b7 switch";me.hidden=false;$("#rem").hidden=false}
   if(!loaded&&db){return}
   rRemind();
   ({checkin:rCheckin,followup:rFollow,teens:rTeens,dashboard:rDash})[view]();
@@ -524,9 +535,20 @@ function teenModal(id){
   openModal(t?"Edit teen":"Add teen",
     '<label class="f">Name<input type="text" id="fn" value="'+esc(t?t.name:"")+'" autocomplete="off"></label>'+
     '<div class="row2"><label class="f">Teen phone<input type="tel" id="fp" value="'+esc(t?t.phone||"":"")+'"></label><label class="f">Parent phone<input type="tel" id="fpp" value="'+esc(t?t.parentPhone||"":"")+'"></label></div>'+
+    (function(){var bd=(t&&t.birthday||"").split("-"),bm=+bd[0]||0,bdd=+bd[1]||0,o='<option value="">Day</option>',p='<option value="">Month</option>',i;for(i=1;i<=31;i++)o+='<option value="'+i+'"'+(i===bdd?" selected":"")+'>'+i+'</option>';for(i=1;i<=12;i++)p+='<option value="'+i+'"'+(i===bm?" selected":"")+'>'+MONTHS[i-1]+'</option>';return '<div class="row2"><label class="f">Birthday (optional)<select id="fbd">'+o+'</select></label><label class="f">&nbsp;<select id="fbm">'+p+'</select></label></div>'})()+
     '<label class="f">First Sunday<input type="date" id="fj" value="'+esc(t?(t.joined||(t.createdAt?String(t.createdAt).slice(0,10):"")):date)+'"></label><p class="muted" style="margin:-8px 0 0;font-size:13px">Missed Sundays only count from this date, so a new teen is never marked absent for services before they started.</p>'+
     '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn yellow" data-act="saveteen">Save</button>'+(t?'<button class="btn" data-act="archive" data-id="'+esc(id)+'">'+(t.active===false?"Restore":"Archive")+'</button>':'')+'</div>');
   var f=$("#fn");if(f&&!t)f.focus();
+}
+function remindModal(){
+  var em="",on=false;try{em=localStorage.getItem("tn_email")||"";on=localStorage.getItem("tn_push")==="1"}catch(e){}
+  modalState={type:"remind"};
+  openModal("Reminders",
+    '<p class="muted" style="margin:0">Get a message on Sunday evening when teens missed church, a nudge on Wednesday if they have not been contacted, and a heads-up the day before and on the morning of a teen\'s birthday.</p>'+
+    '<label class="f">Your name<input type="text" id="rn" value="'+esc(myId||"")+'" autocomplete="off"></label>'+
+    '<label class="f">Email (optional)<input type="email" id="re" value="'+esc(em)+'" placeholder="you@gmail.com" autocomplete="email"></label>'+
+    (pushOK()?'<label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="rp"'+(on?" checked":"")+'> Notifications on this phone</label><p class="muted" style="margin:0;font-size:13px">On an iPhone, first tap Share, then Add to Home Screen, and open the tracker from your Home Screen.</p>':'<p class="muted" style="margin:0;font-size:13px">This browser cannot show notifications, so use email.</p>')+
+    '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn blue" data-act="savesub">Save</button>'+((em||on)?'<button class="btn" data-act="unsub">Stop reminders here</button>':'')+'</div>');
 }
 var importPlan=null;
 function importModal(){
@@ -637,6 +659,31 @@ document.addEventListener("click",async function(e){
   if(act==="gofollow"){fu.level="need";fu.fresh=true;setView("followup");return}
   if(act==="login"){doLogin();return}
   if(act==="logout"){logout();return}
+  if(act==="reminders"){remindModal();return}
+  if(act==="savesub"){
+    if(!guard())return;
+    var rnm=($("#rn").value||"").replace(/\s+/g," ").trim()||myId,rem=($("#re").value||"").trim(),rwp=$("#rp")&&$("#rp").checked;
+    if(!rem&&!rwp){toast("Add an email or turn on notifications.");return}
+    if(rem&&!/^\S+@\S+\.\S+$/.test(rem)){toast("That email does not look right.");return}
+    var sub={id:subId(),name:rnm,email:rem};
+    try{
+      if(rwp)sub.push=await getPush();
+      await send("app_sub_save",{p_code:code,p_sub:sub});
+      try{localStorage.setItem("tn_email",rem);localStorage.setItem("tn_push",rwp?"1":"0")}catch(e){}
+      toast("Reminders are on.");closeModal();
+    }catch(err){toast(err&&err.message==="denied"?"Notifications are blocked. Allow them in your browser settings, or use email.":"Could not save. Try again.")}
+    return;
+  }
+  if(act==="unsub"){
+    if(!guard())return;
+    try{
+      await send("app_sub_remove",{p_code:code,p_id:subId()});
+      try{if(pushOK()){var rg=await navigator.serviceWorker.getRegistration();var ps=rg&&await rg.pushManager.getSubscription();if(ps)await ps.unsubscribe()}}catch(e){}
+      try{localStorage.removeItem("tn_email");localStorage.setItem("tn_push","0")}catch(e){}
+      toast("Reminders stopped on this phone.");closeModal();
+    }catch(err){toast("Could not change that. Try again.")}
+    return;
+  }
   if(act==="log"){followModal(id);return}
   if(act==="edit"){teenModal(id);return}
   if(act==="newteen"){teenModal(null);return}
@@ -660,6 +707,9 @@ document.addEventListener("click",async function(e){
     var name=($("#fn").value||"").replace(/\s+/g," ").trim();if(!name){toast("Enter a name first.");return}
     var data={name:name,phone:($("#fp").value||"").trim(),parentPhone:($("#fpp").value||"").trim()};
     var jd=($("#fj").value||"").trim();if(jd)data.joined=jd;
+    var bdv=$("#fbd").value,bmv=$("#fbm").value;
+    if(!!bdv!==!!bmv){toast("Pick both the day and the month for the birthday, or leave both empty.");return}
+    data.birthday=bdv?(("0"+bmv).slice(-2)+"-"+("0"+bdv).slice(-2)):"";
     try{
       if(modalState.id)await db.doc("teens/"+modalState.id).update(data);
       else{data.assignedTo=null;data.active=true;data.att={};if(!data.joined)data.joined=date;data.createdAt=new Date().toISOString();await db.collection("teens").doc().set(data)}
