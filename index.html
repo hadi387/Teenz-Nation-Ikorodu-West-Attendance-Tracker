@@ -254,7 +254,8 @@ async function rpc(fn,args){
   if(CONFIG.key.indexOf("sb_")!==0)h.Authorization="Bearer "+CONFIG.key;
   var r=await fetch(CONFIG.url.replace(/\/$/,"")+"/rest/v1/rpc/"+fn,{method:"POST",headers:h,body:JSON.stringify(args)});
   if(!r.ok){var t=await r.text();var e=new Error(t);e.bad=/bad_code/.test(t);throw e}
-  return r.json();
+  var body=await r.text();
+  return body?JSON.parse(body):null;
 }
 async function send(fn,args){inflight++;try{return await rpc(fn,args)}catch(e){if(e.bad)logout();else load().catch(function(){});throw e}finally{inflight--}}
 function localApply(id,d,isNew){
@@ -590,6 +591,7 @@ async function runImport(plan){
   var done=0,fail=0,total=plan.entries.length,i=0;
   var pv=$("#pv");
   async function one(e){
+    var newId=uuid();
     for(var attempt=0;attempt<2;attempt++){
       try{
         if(e.teen){
@@ -604,7 +606,7 @@ async function runImport(plan){
           var doc={name:e.name,phone:e.phone||"",parentPhone:e.parent||"",assignedTo:null,active:true,att:e.att,createdAt:new Date().toISOString()};
           var fj=[Object.keys(e.att).sort()[0],e.joined].filter(Boolean).sort()[0]||plan.minDate;
           if(fj)doc.joined=fj;
-          await db.collection("teens").doc().set(doc);
+          await db.doc("teens/"+newId).set(doc);
         }
         return true;
       }catch(err){await new Promise(function(r){setTimeout(r,600+Math.random()*600)})}
