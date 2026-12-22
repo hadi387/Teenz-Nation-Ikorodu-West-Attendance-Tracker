@@ -1,0 +1,19 @@
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "0 8 * * 1,4"   # every Monday and Thursday at 08:00 UTC
+  workflow_dispatch:         # lets you run it by hand from the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the database
+        run: |
+          res=$(curl -sS -m 30 -X POST "https://thadpraogpzngulvajky.supabase.co/rest/v1/rpc/app_list" \
+            -H "apikey: sb_publishable_zesIFwvLUendx_RRHqoDlw_iHuEgOlB" \
+            -H "Content-Type: application/json" \
+            -d '{"p_code":"keep-alive"}')
+          echo "$res"
+          echo "$res" | grep -q bad_code
