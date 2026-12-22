@@ -1,0 +1,50 @@
+name: Teenz Nation reminders
+on:
+  schedule:
+    - cron: "0 17 * * 0"
+    - cron: "0 9 * * 3"
+    - cron: "0 17 * * *"
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Which reminder to send now"
+        type: choice
+        options: [sunday, wednesday, bday-eve, bday-morning]
+      force:
+        description: "Send even if it was already sent"
+        type: boolean
+        default: false
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Pick the reminder
+        id: pick
+        run: |
+          case "${{ github.event.schedule }}" in
+            "0 17 * * 0") m=sunday ;;
+            "0 9 * * 3") m=wednesday ;;
+            "0 17 * * *") m=bday-eve ;;
+            "0 6 * * *") m=bday-morning ;;
+            *) m="${{ inputs.mode }}" ;;
+          esac
+          echo "mode=$m" >> "$GITHUB_OUTPUT"
+      - name: Install
+        run: npm install --no-audit --no-fund nodemailer@6 web-push@3
+      - name: Send
+        env:
+          SUPABASE_URL: https://thadpraogpzngulvajky.supabase.co
+          SUPABASE_KEY: sb_publishable_zesIFwvLUendx_RRHqoDlw_iHuEgOlB
+          APP_URL: https://tnzatt.vercel.app
+          APP_PASSCODE: ${{ secrets.APP_PASSCODE }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          VAPID_PUBLIC_KEY: BD45ta7G_YWsllRQGxdKsTAzbdrroSR1DFEhC88BqCyR44E7Uta5g7koMsSSiL66H_tlPdFNcwE92FVat6g3GcM
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          FORCE: ${{ inputs.force }}
+        run: node notify.mjs "${{ steps.pick.outputs.mode }}"
